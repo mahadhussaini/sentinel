@@ -16,7 +16,7 @@ export function AIAnalysisPanel() {
   const performAnalysis = async () => {
     setIsAnalyzing(true)
 
-    // Simulate log entries for analysis
+    // Generate sample logs for analysis (in production, these would come from your logging system)
     const mockLogs = [
       {
         action: 'login_failed',
@@ -44,13 +44,37 @@ export function AIAnalysisPanel() {
     ]
 
     try {
-      const results = await threatEngine.getRealtimeAnalysis(mockLogs)
-      setAnalysis(results)
-      if (results.length > 0) {
-        setSelectedAnalysis(results[0])
+      // Use API endpoint instead of direct service call
+      const response = await fetch('/api/threats/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ logs: mockLogs })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to analyze threats')
+      }
+
+      const data = await response.json()
+      setAnalysis(data.analysis)
+      if (data.analysis.length > 0) {
+        setSelectedAnalysis(data.analysis[0])
       }
     } catch (error) {
       console.error('Analysis failed:', error)
+      // Fallback to local analysis if API fails
+      try {
+        const results = await threatEngine.getRealtimeAnalysis(mockLogs)
+        setAnalysis(results)
+        if (results.length > 0) {
+          setSelectedAnalysis(results[0])
+        }
+      } catch (fallbackError) {
+        console.error('Fallback analysis also failed:', fallbackError)
+      }
     } finally {
       setIsAnalyzing(false)
     }

@@ -2,6 +2,7 @@
 
 import { UserIcon, CpuChipIcon } from '@heroicons/react/24/outline'
 import { Message } from './ChatInterface'
+import { formatTime } from '@/lib/time-utils'
 
 interface ChatMessageProps {
   message: Message
@@ -42,7 +43,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
           <div className={`text-xs mt-2 ${
             isUser ? 'text-black/70' : 'text-cyber-gray-400'
           }`}>
-            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {formatTime(message.timestamp)}
           </div>
         </div>
       </div>
@@ -51,7 +52,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
       {message.suggestions && message.suggestions.length > 0 && (
         <div className="w-full mt-3">
           <div className="flex flex-wrap gap-2">
-            {message.suggestions.map((suggestion, index) => (
+            {message.suggestions.map((suggestion: string, index: number) => (
               <button
                 key={index}
                 className="text-xs bg-cyber-gray-200/50 hover:bg-cyber-gray-200 text-cyber-gray-400 hover:text-white px-3 py-2 rounded-full border border-cyber-gray-300 hover:border-cyber-gray-400 transition-all duration-200"

@@ -36,11 +36,46 @@ export function SSLChecker() {
     setError('')
     setResult(null)
 
-    // Simulate SSL check
-    setTimeout(() => {
+    try {
+      const response = await fetch('/api/tools/ssl-check', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ domain })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to check SSL certificate')
+      }
+
+      const data = await response.json()
+      const apiResult = data.result
+
+      // Convert API response to component format
+      const sslResult: SSLResult = {
+        domain: apiResult.domain,
+        valid: apiResult.valid,
+        issuer: apiResult.certificate.issuer,
+        expiryDate: new Date(apiResult.certificate.validTo),
+        daysUntilExpiry: apiResult.certificate.daysUntilExpiry,
+        protocol: apiResult.protocols[0] || 'Unknown',
+        cipher: apiResult.cipherSuites[0] || 'Unknown',
+        keySize: 2048, // Default assumption
+        issues: apiResult.issues
+      }
+
+      setResult(sslResult)
+
+    } catch (error) {
+      console.error('SSL check failed:', error)
+      setError(error instanceof Error ? error.message : 'Failed to check SSL certificate')
+
+      // Fallback to mock data if API fails
       const mockResult: SSLResult = {
         domain,
-        valid: Math.random() > 0.2, // 80% chance of valid
+        valid: Math.random() > 0.2,
         issuer: 'Let\'s Encrypt Authority X3',
         expiryDate: new Date(Date.now() + Math.random() * 365 * 24 * 60 * 60 * 1000),
         daysUntilExpiry: Math.floor(Math.random() * 365),
@@ -50,8 +85,9 @@ export function SSLChecker() {
         issues: Math.random() > 0.5 ? ['Certificate expires soon', 'Weak cipher suite'] : []
       }
       setResult(mockResult)
+    } finally {
       setIsChecking(false)
-    }, 2000)
+    }
   }
 
   const isValidDomain = (domain: string): boolean => {

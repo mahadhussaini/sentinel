@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { DevicePhoneMobileIcon, KeyIcon, ShieldCheckIcon, XCircleIcon, CheckCircleIcon, ClockIcon } from '@heroicons/react/24/outline'
+import { formatTime } from '@/lib/time-utils'
 
 interface TwoFactorMethod {
   id: string
@@ -376,7 +377,7 @@ export function TwoFactorSimulator() {
                   </div>
                 </div>
                 <div className="text-xs text-cyber-gray-500">
-                  {attempt.timestamp.toLocaleTimeString()}
+                  {formatTime(attempt.timestamp)}
                 </div>
               </div>
             ))}

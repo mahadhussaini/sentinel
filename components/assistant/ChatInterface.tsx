@@ -5,8 +5,9 @@ import { PaperAirplaneIcon, MicrophoneIcon, StopIcon } from '@heroicons/react/24
 import { ChatMessage } from './ChatMessage'
 import { QuickActions } from './QuickActions'
 import { TypingIndicator } from './TypingIndicator'
+import { formatTime12HourWithSeconds } from '@/lib/time-utils'
 
-interface Message {
+export interface Message {
   id: string
   type: 'user' | 'assistant'
   content: string
@@ -74,12 +75,73 @@ export function ChatInterface() {
     setInputValue('')
     setIsTyping(true)
 
-    // Simulate AI response delay
-    setTimeout(() => {
-      const aiResponse = generateAIResponse(content)
+    try {
+      // Use API endpoint for chat
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: content.trim(),
+          conversationHistory: messages.slice(-10).map(msg => ({ // Keep last 10 messages for context
+            role: msg.type === 'user' ? 'user' : 'assistant',
+            content: msg.content
+          }))
+        })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to get AI response')
+      }
+
+      const result = await response.json()
+      
+      // API returns { success: true, data: { response, suggestions, aiPowered }, timestamp }
+      const responseData = result.data || result
+      const aiResponseContent = responseData.response || ''
+      const suggestions = responseData.suggestions || []
+
+      if (!aiResponseContent) {
+        throw new Error('Empty response received from AI service')
+      }
+
+      const aiResponse: Message = {
+        id: Date.now().toString(),
+        type: 'assistant',
+        content: aiResponseContent,
+        timestamp: new Date(),
+        suggestions
+      }
+
       setMessages(prev => [...prev, aiResponse])
+    } catch (error) {
+      let errorMessage = 'Sorry, I encountered an error while processing your request.'
+
+      // Handle API response errors
+      if (error && typeof error === 'object' && 'message' in error) {
+        const errorMsg = (error as any).message || ''
+        if (errorMsg.includes('not configured')) {
+          errorMessage = 'AI service is not configured. Using basic responses.'
+        } else if (errorMsg.includes('Failed to get AI response')) {
+          errorMessage = 'AI service temporarily unavailable. Using basic responses.'
+        } else {
+          errorMessage = `Service error: ${errorMsg}`
+        }
+      }
+
+      const errorResponse: Message = {
+        id: Date.now().toString(),
+        type: 'assistant',
+        content: errorMessage,
+        timestamp: new Date()
+      }
+
+      setMessages(prev => [...prev, errorResponse])
+    } finally {
       setIsTyping(false)
-    }, 1000 + Math.random() * 2000)
+    }
   }
 
   const handleQuickAction = (action: string) => {
@@ -119,7 +181,7 @@ export function ChatInterface() {
           </div>
         </div>
         <div className="text-sm text-cyber-gray-500">
-          {mounted && currentTime ? currentTime.toLocaleTimeString() : '--:--:-- --'}
+          {mounted && currentTime ? formatTime12HourWithSeconds(currentTime) : '--:--:-- --'}
         </div>
       </div>
 
@@ -198,6 +260,7 @@ export function ChatInterface() {
   )
 }
 
+// Fallback function for when OpenAI is not configured
 function generateAIResponse(userInput: string): Message {
   const responses = {
     security: {
@@ -252,4 +315,78 @@ function generateAIResponse(userInput: string): Message {
     timestamp: new Date(),
     suggestions: responses[responseType as keyof typeof responses].suggestions
   }
+}
+
+// Generate contextual suggestions based on user input and AI response
+function generateSuggestions(userInput: string, aiResponse: string): string[] {
+  const input = userInput.toLowerCase()
+  const response = aiResponse.toLowerCase()
+
+  const suggestions: string[] = []
+
+  // Security status related
+  if (input.includes('secure') || input.includes('security') || input.includes('status') || response.includes('firewall') || response.includes('antivirus')) {
+    suggestions.push(
+      "Show me recent security events",
+      "How can I improve my password security?",
+      "Check for software updates"
+    )
+  }
+
+  // Login/threat related
+  if (input.includes('login') || input.includes('threat') || response.includes('brute force') || response.includes('authentication')) {
+    suggestions.push(
+      "Help me enable 2FA",
+      "Generate a strong password",
+      "Block suspicious IP addresses"
+    )
+  }
+
+  // Phishing/email related
+  if (input.includes('phishing') || input.includes('email') || response.includes('phishing') || response.includes('email')) {
+    suggestions.push(
+      "Check my email security settings",
+      "How do I spot phishing emails?",
+      "Set up email filters"
+    )
+  }
+
+  // Password related
+  if (input.includes('password') || response.includes('password')) {
+    suggestions.push(
+      "How do I create strong passwords?",
+      "Should I use a password manager?",
+      "What is multi-factor authentication?"
+    )
+  }
+
+  // Network/firewall related
+  if (input.includes('network') || input.includes('firewall') || response.includes('network') || response.includes('firewall')) {
+    suggestions.push(
+      "How do I configure my firewall?",
+      "What ports should I keep open?",
+      "How can I secure my WiFi network?"
+    )
+  }
+
+  // Malware related
+  if (input.includes('malware') || input.includes('virus') || response.includes('malware') || response.includes('antivirus')) {
+    suggestions.push(
+      "How do I remove malware?",
+      "What antivirus should I use?",
+      "How can I prevent malware infections?"
+    )
+  }
+
+  // Default suggestions if no specific category matches
+  if (suggestions.length === 0) {
+    suggestions.push(
+      "Analyze my current security setup",
+      "Help me with password security",
+      "Explain common cyber threats"
+    )
+  }
+
+  // Return up to 3 suggestions
+  return suggestions.slice(0, 3)
 }

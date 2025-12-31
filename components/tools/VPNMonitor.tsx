@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { ServerIcon, CheckCircleIcon, XCircleIcon, ExclamationTriangleIcon, WifiIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
+import { formatTime } from '@/lib/time-utils'
 
 interface VPNStatus {
   connected: boolean
@@ -208,7 +209,7 @@ export function VPNMonitor() {
                 <div className="flex justify-between items-center">
                   <span className="text-cyber-gray-400">Last Handshake:</span>
                   <span className="text-white text-sm">
-                    {status.lastHandshake.toLocaleTimeString()}
+                    {formatTime(status.lastHandshake)}
                   </span>
                 </div>
               </div>

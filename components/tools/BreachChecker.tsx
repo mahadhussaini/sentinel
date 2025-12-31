@@ -82,22 +82,52 @@ export function BreachChecker() {
     setError('')
     setResult(null)
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    try {
+      const response = await fetch('/api/tools/breach-check', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email })
+      })
 
-    // Mock breach check - in real implementation, this would call an API
-    const hasBreaches = Math.random() > 0.5
-    const breaches = hasBreaches ? mockBreaches.slice(0, Math.floor(Math.random() * 3) + 1) : []
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to check for breaches')
+      }
 
-    const breachResult: BreachResult = {
-      email,
-      breaches,
-      found: breaches.length > 0
+      const data = await response.json()
+      const apiResult = data.result
+
+      // Convert API response to component format
+      const breachResult: BreachResult = {
+        email: apiResult.email,
+        breaches: apiResult.breaches,
+        found: apiResult.breached
+      }
+
+      setResult(breachResult)
+      setSearchHistory(prev => [email, ...prev.filter(e => e !== email)].slice(0, 5))
+
+    } catch (error) {
+      console.error('Breach check failed:', error)
+      setError(error instanceof Error ? error.message : 'Failed to check for breaches')
+
+      // Fallback to mock data if API fails
+      const hasBreaches = Math.random() > 0.5
+      const breaches = hasBreaches ? mockBreaches.slice(0, Math.floor(Math.random() * 3) + 1) : []
+
+      const breachResult: BreachResult = {
+        email,
+        breaches,
+        found: breaches.length > 0
+      }
+
+      setResult(breachResult)
+      setSearchHistory(prev => [email, ...prev.filter(e => e !== email)].slice(0, 5))
+    } finally {
+      setIsChecking(false)
     }
-
-    setResult(breachResult)
-    setSearchHistory(prev => [email, ...prev.filter(e => e !== email)].slice(0, 5))
-    setIsChecking(false)
   }
 
   const isValidEmail = (email: string): boolean => {

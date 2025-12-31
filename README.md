@@ -73,9 +73,40 @@ The application uses a custom cybersecurity theme with dark colors and neon acce
 
 ## 🔧 Configuration
 
-### Environment Variables
-Create a `.env.local` file for environment-specific configurations:
+### OpenAI API Setup
 
+This application uses OpenAI's API for AI-powered threat analysis and chat functionality. To enable AI features:
+
+1. **Get an OpenAI API Key**
+   - Visit [OpenAI Platform](https://platform.openai.com/api-keys)
+   - Create a new API key
+   - Copy the key (keep it secure!)
+
+2. **Configure Environment Variables**
+   - Copy `.env.example` to `.env.local`
+   - Add your OpenAI API key:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   Then edit `.env.local`:
+   ```env
+   # OpenAI Configuration
+   OPENAI_API_KEY=sk-your-actual-api-key-here
+
+   # Optional: Customize AI behavior
+   OPENAI_MODEL=gpt-4.1-nano
+   OPENAI_MAX_TOKENS=1000
+   OPENAI_TEMPERATURE=0.7
+   ```
+
+3. **Verify Configuration**
+   - The app will automatically detect if OpenAI is configured
+   - If not configured, it falls back to mock responses
+   - Check the browser console for any configuration errors
+
+### Additional Environment Variables
 ```env
 NEXT_PUBLIC_API_URL=your_api_url_here
 NEXT_PUBLIC_AI_ENDPOINT=your_ai_endpoint_here
@@ -146,7 +177,7 @@ sentinel/
 
 ## 🎯 Roadmap
 
-- [ ] Real AI integration with LLM APIs
+- [x] Real AI integration with LLM APIs
 - [ ] Multi-user authentication system
 - [ ] Real-time threat feed integration
 - [ ] Mobile application

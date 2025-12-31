@@ -13,9 +13,34 @@ Before deploying, make sure you have:
 
 ## 🔧 Pre-deployment Setup
 
-### 1. Environment Variables (Optional)
+### 1. OpenAI API Configuration (Recommended)
 
-Create environment variables in Vercel for production:
+For full AI functionality, configure OpenAI API:
+
+#### Through Vercel Dashboard:
+1. Go to your project in Vercel Dashboard
+2. Navigate to **Settings** → **Environment Variables**
+3. Add the following variables:
+
+```bash
+OPENAI_API_KEY=sk-your-openai-api-key-here
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_MAX_TOKENS=1000
+OPENAI_TEMPERATURE=0.7
+```
+
+#### Through Vercel CLI:
+```bash
+# Add OpenAI API key
+vercel env add OPENAI_API_KEY
+
+# Add optional configuration
+vercel env add OPENAI_MODEL
+vercel env add OPENAI_MAX_TOKENS
+vercel env add OPENAI_TEMPERATURE
+```
+
+### 2. Additional Environment Variables (Optional)
 
 ```bash
 # If you plan to use external APIs or databases
@@ -223,6 +248,8 @@ After deployment:
 - [ ] Homepage loads correctly
 - [ ] Navigation works on all pages
 - [ ] Interactive components function
+- [ ] AI Assistant responds (with OpenAI or fallback)
+- [ ] Threat analysis works (with OpenAI or fallback)
 - [ ] Responsive design on mobile
 - [ ] All links and forms work
 
@@ -232,10 +259,16 @@ After deployment:
 - [ ] Time to Interactive < 3s
 - [ ] Bundle size < 500KB
 
+### ✅ AI Configuration Check
+- [ ] OpenAI API key configured (if using AI features)
+- [ ] AI responses work in chat interface
+- [ ] Threat analysis provides AI-powered results
+- [ ] Fallback to mock responses if OpenAI unavailable
+
 ### ✅ Security Check
 - [ ] HTTPS enabled
 - [ ] Security headers present
-- [ ] No sensitive data exposed
+- [ ] No sensitive data exposed (API keys not in client code)
 - [ ] CSP headers configured
 
 ## 🔄 Updates and Maintenance

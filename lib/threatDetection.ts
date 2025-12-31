@@ -1,3 +1,6 @@
+import { openaiService, OpenAIError } from './openai'
+import { isOpenAIConfigured } from './config'
+
 export interface ThreatData {
   id: string
   type: 'phishing' | 'malware' | 'bruteforce' | 'anomaly' | 'data_exfiltration' | 'suspicious_login'
@@ -70,6 +73,62 @@ class ThreatDetectionEngine {
   }
 
   async analyzeLogEntry(logEntry: any): Promise<AIAnalysisResult | null> {
+    // Use OpenAI if configured, otherwise fallback to mock analysis
+    if (isOpenAIConfigured()) {
+      try {
+        return await this.analyzeWithOpenAI(logEntry)
+      } catch (error) {
+        console.warn('OpenAI analysis failed, falling back to mock analysis:', error)
+        // Fall back to mock analysis if OpenAI fails
+      }
+    }
+
+    // Fallback to mock analysis
+    return this.analyzeWithMock(logEntry)
+  }
+
+  private async analyzeWithOpenAI(logEntry: any): Promise<AIAnalysisResult | null> {
+    const basicThreat = this.detectThreat(logEntry)
+    if (!basicThreat) return null
+
+    // Use OpenAI to enhance the analysis
+    const context = this.formatLogForAI(logEntry)
+    const aiAnalysis = await openaiService.analyzeSecurityThreat(
+      `Log entry analysis: ${JSON.stringify(logEntry, null, 2)}`,
+      context
+    )
+
+    // Map AI analysis to our format
+    const threat: ThreatData = {
+      ...basicThreat,
+      severity: aiAnalysis.threatLevel as ThreatData['severity'],
+      confidence: aiAnalysis.confidence,
+      description: aiAnalysis.description,
+      recommendedActions: aiAnalysis.recommendations
+    }
+
+    const analysis: AIAnalysisResult['analysis'] = {
+      confidence: aiAnalysis.confidence,
+      reasoning: aiAnalysis.description,
+      patterns: this.extractPatternsFromLog(logEntry),
+      riskAssessment: `AI Analysis: ${aiAnalysis.description}`,
+      mitigation: aiAnalysis.recommendations
+    }
+
+    const predictions: AIAnalysisResult['predictions'] = {
+      likelihood: aiAnalysis.confidence,
+      potentialImpact: this.determineImpact(threat.severity),
+      timeframe: this.determineTimeframe(threat.severity)
+    }
+
+    return {
+      threat,
+      analysis,
+      predictions
+    }
+  }
+
+  private async analyzeWithMock(logEntry: any): Promise<AIAnalysisResult | null> {
     // Simulate AI analysis delay
     await this.delay(Math.random() * 500 + 200)
 
@@ -327,6 +386,70 @@ class ThreatDetectionEngine {
       potentialImpact: impacts[threat.severity],
       timeframe: timeframes[threat.severity]
     }
+  }
+
+  private formatLogForAI(logEntry: any): string {
+    const logType = logEntry.action || 'unknown'
+    const details = logEntry.details || ''
+    const ip = logEntry.ip || 'unknown'
+    const user = logEntry.user || 'unknown'
+
+    return `Security log analysis context:
+- Log Type: ${logType}
+- Details: ${details}
+- IP Address: ${ip}
+- User: ${user}
+- Timestamp: ${logEntry.timestamp || new Date().toISOString()}
+
+Please analyze this log entry for potential security threats and provide a threat assessment.`
+  }
+
+  private extractPatternsFromLog(logEntry: any): string[] {
+    const patterns: string[] = []
+
+    if (logEntry.action === 'login_failed') {
+      patterns.push('Multiple failed authentication attempts')
+      if (logEntry.ip && logEntry.ip !== '192.168.1.100') {
+        patterns.push('Login from unusual geographic location')
+      }
+    }
+
+    if (logEntry.action === 'file_access' && logEntry.details?.includes('confidential')) {
+      patterns.push('Access to sensitive files')
+    }
+
+    if (logEntry.action === 'network_traffic' && logEntry.size > 1000000) {
+      patterns.push('Large data transmission')
+    }
+
+    if (logEntry.action === 'email_received' && logEntry.sender?.includes('unknown')) {
+      patterns.push('Email from untrusted source')
+      if (logEntry.subject?.includes('urgent')) {
+        patterns.push('Urgent or threatening language in subject')
+      }
+    }
+
+    return patterns.length > 0 ? patterns : ['Standard system activity']
+  }
+
+  private determineImpact(severity: ThreatData['severity']): string {
+    const impacts = {
+      critical: 'Potential system compromise, data loss, or service disruption',
+      high: 'Significant impact on operations or data security',
+      medium: 'Moderate impact on system performance or security',
+      low: 'Minimal impact, primarily informational'
+    }
+    return impacts[severity]
+  }
+
+  private determineTimeframe(severity: ThreatData['severity']): string {
+    const timeframes = {
+      critical: 'Immediate (within hours)',
+      high: 'Short-term (within 24 hours)',
+      medium: 'Medium-term (within days)',
+      low: 'Long-term monitoring required'
+    }
+    return timeframes[severity]
   }
 
   private delay(ms: number): Promise<void> {

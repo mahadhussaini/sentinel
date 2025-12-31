@@ -54,45 +54,90 @@ export function PasswordChecker() {
     }
   }, [password])
 
-  const analyzePassword = (pwd: string) => {
-    const checks = {
-      length: pwd.length >= 12,
-      uppercase: /[A-Z]/.test(pwd),
-      lowercase: /[a-z]/.test(pwd),
-      numbers: /\d/.test(pwd),
-      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pwd),
-      noCommon: !commonPasswords.includes(pwd.toLowerCase()),
-      noPersonal: !/(19|20)\d{2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i.test(pwd)
+  const analyzePassword = async (pwd: string) => {
+    try {
+      const response = await fetch('/api/tools/password-check', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password: pwd })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to analyze password')
+      }
+
+      const data = await response.json()
+      const analysis = data.analysis
+
+      // Convert API response to component format
+      const strengthMap = {
+        very_weak: 'Very Weak' as const,
+        weak: 'Weak' as const,
+        fair: 'Fair' as const,
+        good: 'Good' as const,
+        strong: 'Strong' as const
+      }
+
+      const colorMap = {
+        very_weak: 'bg-cyber-red-500',
+        weak: 'bg-orange-500',
+        fair: 'bg-yellow-500',
+        good: 'bg-cyber-blue-500',
+        strong: 'bg-cyber-green-500'
+      }
+
+      setStrength({
+        score: analysis.score,
+        label: strengthMap[analysis.strength as keyof typeof strengthMap],
+        color: colorMap[analysis.strength as keyof typeof colorMap],
+        checks: {
+          length: analysis.details.length >= 8,
+          uppercase: analysis.details.hasUppercase,
+          lowercase: analysis.details.hasLowercase,
+          numbers: analysis.details.hasNumbers,
+          special: analysis.details.hasSpecialChars,
+          noCommon: !analysis.details.commonPatterns.includes('Common words'),
+          noPersonal: !analysis.details.commonPatterns.includes('Dictionary word')
+        }
+      })
+
+      setSuggestions(analysis.suggestions)
+
+    } catch (error) {
+      console.error('Password analysis failed:', error)
+      // Fallback to local analysis if API fails
+      const checks = {
+        length: pwd.length >= 12,
+        uppercase: /[A-Z]/.test(pwd),
+        lowercase: /[a-z]/.test(pwd),
+        numbers: /\d/.test(pwd),
+        special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pwd),
+        noCommon: !commonPasswords.includes(pwd.toLowerCase()),
+        noPersonal: !/(19|20)\d{2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i.test(pwd)
+      }
+
+      const score = Object.values(checks).filter(Boolean).length
+      const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'] as const
+      const colors = [
+        'bg-cyber-red-500',
+        'bg-orange-500',
+        'bg-yellow-500',
+        'bg-cyber-blue-500',
+        'bg-cyber-green-500'
+      ]
+
+      setStrength({
+        score,
+        label: labels[Math.min(score, 4)],
+        color: colors[Math.min(score, 4)],
+        checks
+      })
+
+      setSuggestions(['Password analysis temporarily unavailable - using basic checks'])
     }
-
-    const score = Object.values(checks).filter(Boolean).length
-    const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'] as const
-    const colors = [
-      'bg-cyber-red-500',
-      'bg-orange-500',
-      'bg-yellow-500',
-      'bg-cyber-blue-500',
-      'bg-cyber-green-500'
-    ]
-
-    setStrength({
-      score,
-      label: labels[Math.min(score, 4)],
-      color: colors[Math.min(score, 4)],
-      checks
-    })
-
-    // Generate suggestions
-    const newSuggestions: string[] = []
-    if (!checks.length) newSuggestions.push('Use at least 12 characters')
-    if (!checks.uppercase) newSuggestions.push('Include uppercase letters (A-Z)')
-    if (!checks.lowercase) newSuggestions.push('Include lowercase letters (a-z)')
-    if (!checks.numbers) newSuggestions.push('Include numbers (0-9)')
-    if (!checks.special) newSuggestions.push('Include special characters (!@#$%^&*)')
-    if (!checks.noCommon) newSuggestions.push('Avoid common passwords')
-    if (!checks.noPersonal) newSuggestions.push('Avoid personal information')
-
-    setSuggestions(newSuggestions)
   }
 
   const resetAnalysis = () => {
